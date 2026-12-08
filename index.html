@@ -116,6 +116,12 @@
       margin-bottom: 0.75rem;
     }
 
+    input:disabled {
+      background: #e2e8f0;
+      color: #475569;
+      font-weight: 700;
+    }
+
     .btn {
       padding: 0.65rem 1.1rem;
       border: none;
@@ -236,7 +242,6 @@
       font-size: 0.75rem;
     }
 
-    /* PRINT PREVIEW & 1/8 SHEET BILL LAYOUT (2 columns x 4 rows = 8 bills per page) */
     #printOverlay {
       display: none;
       position: fixed;
@@ -371,23 +376,23 @@
 
   <header>
     <h1>📈 ClassBank & Stock Exchange</h1>
-    <div class="status-pill">💵 $100 Start + $5 Daily Passive Income • Live Trend Market</div>
+    <div class="status-pill">🔒 1 Account Per Device • $100 Start + $5 Daily Income</div>
   </header>
 
   <div class="container">
     <div class="grid-2">
       <div class="card">
-        <h2>💳 Student Account</h2>
-        <label for="studentId">Student Username (e.g., alex12)</label>
+        <h2>💳 Student Account (1 Per Device)</h2>
+        <label for="studentId" id="accountLabel">Create Your Account Username (Permanent on this device)</label>
         <div style="display:flex; gap:0.5rem;">
-          <input type="text" id="studentId" placeholder="Type username & tap Load..." />
-          <button class="btn btn-primary" style="height:42px;" onclick="loadStudent()">Load</button>
+          <input type="text" id="studentId" placeholder="Type username & tap Claim..." />
+          <button class="btn btn-primary" id="loadBtn" style="height:42px;" onclick="loadStudent()">Claim</button>
         </div>
 
         <div class="balance-box">
           <div style="font-size:0.8rem; font-weight:700; color:#166534;">AVAILABLE CASH</div>
           <div class="balance-amount" id="balanceDisplay">$100</div>
-          <div style="font-size:0.82rem; color:#166534; margin-top:4px;" id="activeUserLabel">Enter a username to start with $100</div>
+          <div style="font-size:0.82rem; color:#166534; margin-top:4px;" id="activeUserLabel">Claim your username to start with $100</div>
         </div>
 
         <div class="passive-banner" id="passiveBanner">
@@ -474,13 +479,52 @@
     let marketData = new Array();
     let nextDropTimestamp = null;
 
+    // Build a persistent device ID stored in localStorage + cookie + hardware traits
+    function getDeviceId() {
+      let saved = localStorage.getItem("classbank_device_id");
+      if (!saved) {
+        const cookieMatch = document.cookie.match(/cb_dev=([^;]+)/);
+        if (cookieMatch) saved = cookieMatch[1];
+      }
+      if (!saved) {
+        const hw = [
+          navigator.userAgent,
+          screen.width + "x" + screen.height,
+          navigator.hardwareConcurrency || "",
+          Intl.DateTimeFormat().resolvedOptions().timeZone || ""
+        ].join("|");
+        let hash = 0;
+        for (let i = 0; i < hw.length; i++) {
+          hash = ((hash << 5) - hash) + hw.charCodeAt(i);
+          hash |= 0;
+        }
+        saved = "dev_" + Math.abs(hash).toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      }
+      localStorage.setItem("classbank_device_id", saved);
+      document.cookie = `cb_dev=${saved}; max-age=31536000; path=/`;
+      return saved;
+    }
+
+    const DEVICE_ID = getDeviceId();
+
     async function api(payload) {
       const res = await fetch("/.netlify/functions/bank", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, deviceId: DEVICE_ID })
       });
       return res.json();
+    }
+
+    function lockDeviceInput(username) {
+      const input = document.getElementById("studentId");
+      const btn = document.getElementById("loadBtn");
+      const label = document.getElementById("accountLabel");
+      input.value = username;
+      input.disabled = true;
+      btn.textContent = "Locked";
+      btn.disabled = true;
+      label.textContent = "🔒 Device Locked to This Account";
     }
 
     async function refreshGlobal() {
@@ -493,24 +537,36 @@
         renderMarket();
       }
       renderRegistry(data.bills || new Array());
+
+      // Auto-login if this device is already bound to an account
+      const storedUser = localStorage.getItem("classbank_locked_user") || data.lockedUser;
+      if (storedUser && !currentUser) {
+        document.getElementById("studentId").value = storedUser;
+        await loadStudent();
+      }
     }
 
     async function loadStudent() {
-      const raw = document.getElementById("studentId").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-      if (!raw) return alert("Enter a valid username (letters and numbers).");
+      const lockedLocal = localStorage.getItem("classbank_locked_user");
+      const rawInput = document.getElementById("studentId").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      const targetUser = lockedLocal || rawInput;
 
-      const data = await api({ action: "login", username: raw });
+      if (!targetUser) return alert("Enter a valid username (letters and numbers).");
+
+      const data = await api({ action: "login", username: targetUser });
       if (data.error) return alert(data.error);
 
-      currentUser = raw;
+      currentUser = data.username;
       currentBalance = data.balance;
       portfolio = data.portfolio || {};
       nextDropTimestamp = data.nextDropMs;
       if (data.market) marketData = data.market;
 
-      document.getElementById("studentId").value = raw;
+      localStorage.setItem("classbank_locked_user", currentUser);
+      lockDeviceInput(currentUser);
+
       document.getElementById("balanceDisplay").textContent = "$" + currentBalance;
-      document.getElementById("activeUserLabel").textContent = "Logged in as: " + currentUser;
+      document.getElementById("activeUserLabel").textContent = "Active Account: " + currentUser;
 
       if (data.passiveEarned > 0) {
         alert(`🎉 Daily Passive Income! You earned +$${data.passiveEarned} while away!`);
@@ -518,7 +574,6 @@
 
       updatePassiveTimer();
       renderMarket();
-      refreshGlobal();
     }
 
     function updatePassiveTimer() {
@@ -526,7 +581,7 @@
       const diff = nextDropTimestamp - Date.now();
       const banner = document.getElementById("passiveBanner");
       if (diff <= 0) {
-        banner.textContent = "💵 +$5 Passive Income Ready! Tap Load to claim.";
+        banner.textContent = "💵 +$5 Passive Income Ready! Reload page to claim.";
         return;
       }
       const hrs = Math.floor(diff / (1000 * 60 * 60));
@@ -535,7 +590,7 @@
     }
 
     async function buyStock(companyId) {
-      if (!currentUser) return alert("Type your username and tap Load first!");
+      if (!currentUser) return alert("Claim your username first!");
       const data = await api({ action: "buyStock", username: currentUser, companyId });
       if (data.error) return alert(data.error);
 
@@ -547,7 +602,7 @@
     }
 
     async function sellStock(companyId) {
-      if (!currentUser) return alert("Type your username and tap Load first!");
+      if (!currentUser) return alert("Claim your username first!");
       const data = await api({ action: "sellStock", username: currentUser, companyId });
       if (data.error) return alert(data.error);
 
@@ -559,7 +614,7 @@
     }
 
     async function cashOut() {
-      if (!currentUser) return alert("Type your username and tap Load first!");
+      if (!currentUser) return alert("Claim your username first!");
       const amount = parseInt(document.getElementById("withdrawAmount").value, 10);
       const pref = document.getElementById("billPref").value;
 

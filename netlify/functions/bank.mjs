@@ -1,0 +1,7 @@
+{
+  "name": "school-shop",
+  "version": "1.0.0",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

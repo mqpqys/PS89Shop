@@ -55,7 +55,7 @@ const COMPANIES = new Array(
 
 function getMarketSnapshot() {
   const nowMins = Math.floor(Date.now() / 60000);
-  const step = Math.floor(nowMins / 10); // Updates trend smoothly every 10 mins
+  const step = Math.floor(nowMins / 10);
   const prevStep = step - 1;
 
   return COMPANIES.map((c) => {
@@ -64,17 +64,15 @@ function getMarketSnapshot() {
 
     const priceNow = Math.max(2, Math.round(c.basePrice + Math.sin(angleNow) * (c.basePrice * 0.45)));
     const pricePrev = Math.max(2, Math.round(c.basePrice + Math.sin(anglePrev) * (c.basePrice * 0.45)));
-    const slope = Math.cos(angleNow); // Positive = upward trend, Negative = downward trend
-
+    const slope = Math.cos(angleNow);
     const trendingUp = slope >= 0;
-    const diff = priceNow - pricePrev;
 
     return {
       id: c.id,
       name: c.name,
       emoji: c.emoji,
       price: priceNow,
-      diff,
+      diff: priceNow - pricePrev,
       trendingUp,
       news: trendingUp ? c.upNews : c.downNews
     };
@@ -122,26 +120,37 @@ export default async (req) => {
 
   let bank = await store.get("state", { type: "json" });
   if (!bank) {
-    bank = { nextSerial: 1, students: {}, bills: {} };
+    bank = { nextSerial: 1, students: {}, bills: {}, devices: {} };
   }
+  if (!bank.devices) bank.devices = {};
 
   const market = getMarketSnapshot();
 
   if (action === "status") {
     const recentBills = Object.values(bank.bills).slice(-50).reverse();
-    return Response.json({ nextSerial: bank.nextSerial, bills: recentBills, market });
+    const lockedUser = body.deviceId ? bank.devices[body.deviceId] || null : null;
+    return Response.json({ nextSerial: bank.nextSerial, bills: recentBills, market, lockedUser });
   }
 
   if (action === "login") {
-    const { username } = body;
+    const { username, deviceId } = body;
     if (!username) return Response.json({ error: "Username required" });
+    if (!deviceId) return Response.json({ error: "Device verification failed." });
 
-    // Migrate old number-only accounts cleanly
+    // Enforce 1 account per device
+    const boundUser = bank.devices[deviceId];
+    if (boundUser && boundUser !== username) {
+      return Response.json({
+        error: `This device is already locked to "${boundUser}". Only 1 account is allowed per device!`
+      });
+    }
+
     if (typeof bank.students[username] === "number") {
       bank.students[username] = {
         balance: bank.students[username],
         lastDailyClaim: Date.now(),
-        portfolio: {}
+        portfolio: {},
+        deviceId
       };
     }
 
@@ -149,9 +158,13 @@ export default async (req) => {
       bank.students[username] = {
         balance: 100,
         lastDailyClaim: Date.now(),
-        portfolio: {}
+        portfolio: {},
+        deviceId
       };
     }
+
+    // Lock device to this username
+    bank.devices[deviceId] = username;
 
     const stu = bank.students[username];
     if (!stu.portfolio) stu.portfolio = {};
@@ -160,6 +173,7 @@ export default async (req) => {
 
     const nextDropMs = stu.lastDailyClaim + 24 * 60 * 60 * 1000;
     return Response.json({
+      username,
       balance: stu.balance,
       portfolio: stu.portfolio,
       passiveEarned,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClassBank & School Shop</title>
+  <title>ClassBank & Stock Exchange</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -14,6 +14,7 @@
       --green: #16a34a;
       --green-bg: #dcfce7;
       --red: #dc2626;
+      --red-bg: #fee2e2;
       --border: #e2e8f0;
       --radius: 14px;
     }
@@ -29,7 +30,7 @@
     }
 
     header {
-      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
       color: white;
       padding: 1.5rem 1rem;
       text-align: center;
@@ -39,11 +40,11 @@
     .status-pill {
       display: inline-block;
       margin-top: 0.4rem;
-      padding: 0.2rem 0.75rem;
+      padding: 0.25rem 0.85rem;
       border-radius: 999px;
       font-size: 0.8rem;
       font-weight: 700;
-      background: rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.16);
     }
 
     .container {
@@ -67,15 +68,15 @@
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
-    .card h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+    .card h2 { font-size: 1.1rem; margin-bottom: 0.85rem; }
 
     .balance-box {
       background: var(--green-bg);
       border: 1px solid #86efac;
       border-radius: 12px;
-      padding: 1.1rem;
+      padding: 1rem;
       text-align: center;
-      margin: 0.85rem 0;
+      margin: 0.75rem 0;
     }
 
     .balance-amount {
@@ -83,6 +84,18 @@
       font-weight: 900;
       color: #15803d;
       line-height: 1.1;
+    }
+
+    .passive-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      text-align: center;
+      margin-bottom: 0.65rem;
     }
 
     label {
@@ -112,33 +125,96 @@
       cursor: pointer;
     }
 
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: white; }
     .btn-green { background: var(--green); color: white; width: 100%; font-size: 1rem; padding: 0.8rem; }
-    .btn-danger { background: var(--red); color: white; }
+    .btn-red { background: var(--red); color: white; }
     .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
-    .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
+    .btn-sm { padding: 0.4rem 0.75rem; font-size: 0.82rem; flex: 1; }
 
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 
-    .shop-grid {
+    /* Stock Market Grid */
+    .market-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
       gap: 1rem;
     }
 
-    .item-card {
+    .stock-card {
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 1rem;
+      padding: 1.1rem;
       background: #fafafa;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .stock-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .ticker {
+      font-family: monospace;
+      font-weight: 800;
+      font-size: 0.8rem;
+      background: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .stock-price {
+      font-size: 1.65rem;
+      font-weight: 900;
+    }
+
+    .trend-up {
+      display: inline-block;
+      background: var(--green-bg);
+      color: #15803d;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .trend-down {
+      display: inline-block;
+      background: var(--red-bg);
+      color: #b91c1c;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .news-box {
+      background: white;
+      border-left: 3px solid var(--primary);
+      padding: 0.5rem 0.65rem;
+      font-size: 0.82rem;
+      color: #334155;
+      border-radius: 4px;
+    }
+
+    .owned-tag {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stock-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
     }
 
     .log-list {
-      max-height: 260px;
+      max-height: 240px;
       overflow-y: auto;
       display: grid;
       gap: 0.5rem;
@@ -164,8 +240,14 @@
       border-radius: 4px;
     }
 
-    .status-spent { background: #fee2e2; color: #991b1b; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; }
-    .status-active { background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 0.75rem; }
+    .status-issued {
+      background: #dcfce7;
+      color: #166534;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
 
     #printOverlay {
       display: none;
@@ -256,8 +338,8 @@
 <body>
 
   <header>
-    <h1>🏫 ClassBank & School Shop</h1>
-    <div class="status-pill" id="connStatus">🟢 Synced with Netlify Server</div>
+    <h1>📈 ClassBank & Stock Exchange</h1>
+    <div class="status-pill">💵 $100 Start + $5 Daily Passive Income • Live Trend Market</div>
   </header>
 
   <div class="container">
@@ -271,26 +353,30 @@
         </div>
 
         <div class="balance-box">
-          <div style="font-size:0.8rem; font-weight:700; color:#166534;">DIGITAL BALANCE</div>
+          <div style="font-size:0.8rem; font-weight:700; color:#166534;">AVAILABLE CASH</div>
           <div class="balance-amount" id="balanceDisplay">$100</div>
           <div style="font-size:0.82rem; color:#166534; margin-top:4px;" id="activeUserLabel">Enter a username to start with $100</div>
         </div>
 
+        <div class="passive-banner" id="passiveBanner">
+          ⏳ Automatic +$5 Passive Income every 24 hours
+        </div>
+
         <p style="font-size:0.85rem; color:var(--muted);">
-          Next Global Bill Code: <strong id="globalNextSerial">#0001</strong>
+          Next Available Serial Code: <strong id="globalNextSerial">#0001</strong>
         </p>
       </div>
 
       <div class="card">
         <h2>🖨️ Cash Out to Printable PDF Bills</h2>
         <p style="font-size:0.88rem; color:var(--muted); margin-bottom:0.85rem;">
-          Generates unique, never-repeating serial bills saved globally.
+          Withdraw cash into official numbered bills. Every code locks automatically so it can never be repeated.
         </p>
 
         <div class="row">
           <div>
             <label for="withdrawAmount">Amount ($)</label>
-            <input type="number" id="withdrawAmount" min="1" max="100" value="10" />
+            <input type="number" id="withdrawAmount" min="1" value="10" />
           </div>
           <div>
             <label for="billPref">Bill Breakdown</label>
@@ -307,15 +393,18 @@
     </div>
 
     <div class="card">
-      <h2>🛍️ Digital School Shop</h2>
-      <div class="shop-grid" id="shopGrid"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+        <h2 style="margin:0;">📊 Class Stock Market (5 Companies)</h2>
+        <button class="btn btn-outline btn-sm" style="flex:0;" onclick="refreshGlobal()">🔄 Refresh Market</button>
+      </div>
+      <div class="market-grid" id="marketGrid"></div>
     </div>
 
     <div class="grid-2">
       <div class="card">
-        <h2>🔍 Shopkeeper Bill Verifier (Anti-Copy)</h2>
+        <h2>🔍 Quick Serial Lookup</h2>
         <p style="font-size:0.85rem; color:var(--muted); margin-bottom:0.75rem;">
-          Enter a printed bill's 4-digit code to verify it's real and mark it <strong>SPENT</strong>.
+          Type any 4-digit serial number to confirm it is an officially issued bill.
         </p>
         <div style="display:flex; gap:0.5rem;">
           <input type="text" id="verifyInput" placeholder="e.g. 0001" maxlength="6" />
@@ -325,7 +414,7 @@
       </div>
 
       <div class="card">
-        <h2>🔒 Live Global Bill Registry</h2>
+        <h2>🔒 Locked Serial Registry (Auto-Updated)</h2>
         <div class="log-list" id="globalRegistryList"></div>
       </div>
     </div>
@@ -347,17 +436,11 @@
     </div>
   </div>
   <script>
-    const SHOP_ITEMS = [
-      { id: 1, name: "Sticker Pack", price: 5, emoji: "⭐" },
-      { id: 2, name: "Gel Pen", price: 8, emoji: "🖊️" },
-      { id: 3, name: "Homework Pass", price: 25, emoji: "🎟️" },
-      { id: 4, name: "Mystery Snack", price: 12, emoji: "🍿" },
-      { id: 5, name: "Fidget Toy", price: 18, emoji: "🎲" },
-      { id: 6, name: "VIP Desk Day", price: 40, emoji: "👑" }
-    ];
-
     let currentUser = null;
     let currentBalance = 100;
+    let portfolio = {};
+    let marketData = new Array();
+    let nextDropTimestamp = null;
 
     async function api(payload) {
       const res = await fetch("/.netlify/functions/bank", {
@@ -373,7 +456,11 @@
       if (data.nextSerial) {
         document.getElementById("globalNextSerial").textContent = "#" + String(data.nextSerial).padStart(4, "0");
       }
-      renderRegistry(data.bills || []);
+      if (data.market) {
+        marketData = data.market;
+        renderMarket();
+      }
+      renderRegistry(data.bills || new Array());
     }
 
     async function loadStudent() {
@@ -385,25 +472,58 @@
 
       currentUser = raw;
       currentBalance = data.balance;
+      portfolio = data.portfolio || {};
+      nextDropTimestamp = data.nextDropMs;
+      if (data.market) marketData = data.market;
+
       document.getElementById("studentId").value = raw;
       document.getElementById("balanceDisplay").textContent = "$" + currentBalance;
       document.getElementById("activeUserLabel").textContent = "Logged in as: " + currentUser;
-      renderShop();
+
+      if (data.passiveEarned > 0) {
+        alert(`🎉 Daily Passive Income! You earned +$${data.passiveEarned} while away!`);
+      }
+
+      updatePassiveTimer();
+      renderMarket();
       refreshGlobal();
     }
 
-    async function buyItem(itemId) {
-      if (!currentUser) return alert("Type your username and tap Load first!");
-      const item = SHOP_ITEMS.find(i => i.id === itemId);
-      if (!item) return;
+    function updatePassiveTimer() {
+      if (!nextDropTimestamp) return;
+      const diff = nextDropTimestamp - Date.now();
+      const banner = document.getElementById("passiveBanner");
+      if (diff <= 0) {
+        banner.textContent = "💵 +$5 Passive Income Ready! Tap Load to claim.";
+        return;
+      }
+      const hrs = Math.floor(diff / (1000 * 60 * 60));
+      const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      banner.textContent = `⏳ Next +$5 Passive Income in ${hrs}h ${mins}m`;
+    }
 
-      const data = await api({ action: "buy", username: currentUser, price: item.price });
+    async function buyStock(companyId) {
+      if (!currentUser) return alert("Type your username and tap Load first!");
+      const data = await api({ action: "buyStock", username: currentUser, companyId });
       if (data.error) return alert(data.error);
 
       currentBalance = data.balance;
+      portfolio = data.portfolio;
+      marketData = data.market;
       document.getElementById("balanceDisplay").textContent = "$" + currentBalance;
-      renderShop();
-      alert(`Purchased ${item.name} for $${item.price}!`);
+      renderMarket();
+    }
+
+    async function sellStock(companyId) {
+      if (!currentUser) return alert("Type your username and tap Load first!");
+      const data = await api({ action: "sellStock", username: currentUser, companyId });
+      if (data.error) return alert(data.error);
+
+      currentBalance = data.balance;
+      portfolio = data.portfolio;
+      marketData = data.market;
+      document.getElementById("balanceDisplay").textContent = "$" + currentBalance;
+      renderMarket();
     }
 
     async function cashOut() {
@@ -412,11 +532,11 @@
       const pref = document.getElementById("billPref").value;
 
       if (isNaN(amount) || amount < 1) return alert("Enter a valid dollar amount.");
-      if (amount > currentBalance) return alert("Insufficient balance!");
+      if (amount > currentBalance) return alert("Insufficient cash balance!");
 
       const btn = document.getElementById("cashOutBtn");
       btn.disabled = true;
-      btn.textContent = "Generating Unique Bills...";
+      btn.textContent = "Locking Unique Serials...";
 
       try {
         const data = await api({ action: "cashout", username: currentUser, amount, pref });
@@ -424,7 +544,7 @@
 
         currentBalance = data.balance;
         document.getElementById("balanceDisplay").textContent = "$" + currentBalance;
-        renderShop();
+        renderMarket();
         await refreshGlobal();
         openPrintView(data.issuedBills);
       } finally {
@@ -460,49 +580,49 @@
       const data = await api({ action: "verify", code });
 
       if (!data.bill) {
-        resBox.innerHTML = `<span style="color:var(--red); font-weight:700;">❌ FAKE / UNREGISTERED BILL (#${code})</span>`;
+        resBox.innerHTML = `<span style="color:var(--red); font-weight:700;">❌ NOT ISSUED (#${code})</span>`;
         return;
       }
 
       const bill = data.bill;
-      if (bill.status === "SPENT") {
-        resBox.innerHTML = `<span style="color:var(--red); font-weight:700;">⚠️ ALREADY SPENT / PHOTOCOPY! (#${code} — $${bill.value} issued to ${bill.owner})</span>`;
-      } else {
-        resBox.innerHTML = `
-          <div style="padding:0.6rem; background:#dcfce7; border-radius:8px;">
-            <strong>✅ VALID $${bill.value} BILL (#${code})</strong> — Issued to ${bill.owner}<br/>
-            <button class="btn btn-danger btn-sm" style="margin-top:0.4rem;" onclick="redeemBill('${code}')">
-              Mark as SPENT (Collect Paper Bill)
-            </button>
-          </div>`;
-      }
+      resBox.innerHTML = `<span style="color:#166534; font-weight:700;">✅ OFFICIAL $${bill.value} BILL (#${code}) — Issued to ${bill.owner}</span>`;
     }
 
-    async function redeemBill(code) {
-      const pin = prompt("Enter Shopkeeper PIN (default 1234):");
-      if (!pin) return;
-      const data = await api({ action: "redeem", code, pin });
-      if (data.error) return alert(data.error);
-
-      alert(`Bill #${code} is now marked SPENT!`);
-      verifyBill();
-      refreshGlobal();
-    }
-
-    function renderShop() {
-      const grid = document.getElementById("shopGrid");
-      grid.innerHTML = SHOP_ITEMS.map(item => `
-        <div class="item-card">
-          <div>
-            <div style="font-size:1.8rem;">${item.emoji}</div>
-            <div style="font-weight:700;">${item.name}</div>
-            <div style="font-weight:800; color:var(--primary); margin:4px 0 10px;">$${item.price}</div>
+    function renderMarket() {
+      const grid = document.getElementById("marketGrid");
+      grid.innerHTML = marketData.map(c => {
+        const owned = portfolio[c.id] || 0;
+        const badgeClass = c.trendingUp ? "trend-up" : "trend-down";
+        const trendLabel = c.trendingUp ? "📈 Trending Up" : "📉 Trending Down";
+        return `
+          <div class="stock-card">
+            <div>
+              <div class="stock-top">
+                <span style="font-weight:800; font-size:1.05rem;">${c.emoji} ${c.name}</span>
+                <span class="ticker">${c.id}</span>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; margin:0.5rem 0;">
+                <span class="stock-price">$${c.price}</span>
+                <span class="${badgeClass}">${trendLabel}</span>
+              </div>
+              <div class="news-box">
+                <strong>Recent Update:</strong> ${c.news}
+              </div>
+            </div>
+            <div>
+              <div class="owned-tag">Your Shares: ${owned} ($${owned * c.price} value)</div>
+              <div class="stock-actions">
+                <button class="btn btn-primary btn-sm" onclick="buyStock('${c.id}')" ${!currentUser || currentBalance < c.price ? "disabled" : ""}>
+                  Buy 1 ($${c.price})
+                </button>
+                <button class="btn btn-red btn-sm" onclick="sellStock('${c.id}')" ${!currentUser || owned < 1 ? "disabled" : ""}>
+                  Sell 1
+                </button>
+              </div>
+            </div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="buyItem(${item.id})" ${!currentUser || currentBalance < item.price ? "disabled" : ""}>
-            Buy Item
-          </button>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function renderRegistry(bills) {
@@ -514,12 +634,12 @@
       list.innerHTML = bills.map(b => `
         <div class="log-item">
           <span><span class="serial-tag">#${b.serial}</span> <strong>$${b.value}</strong> — ${b.owner}</span>
-          <span class="${b.status === 'SPENT' ? 'status-spent' : 'status-active'}">${b.status}</span>
+          <span class="status-issued">LOCKED</span>
         </div>
       `).join("");
     }
 
-    renderShop();
+    setInterval(updatePassiveTimer, 60000);
     refreshGlobal();
   </script>
 </body>

@@ -1,6 +1,85 @@
 import { getStore } from "@netlify/blobs";
 
-const SHOPKEEPER_PIN = "1234";
+const COMPANIES = new Array(
+  {
+    id: "SNCK",
+    name: "SnackCorp",
+    emoji: "🍿",
+    basePrice: 12,
+    periodMins: 40,
+    phase: 0,
+    upNews: "Launched Mega Sour Gummies — recess demand surging!",
+    downNews: "Cafeteria restocked apples — snack hype cooling off."
+  },
+  {
+    id: "PNCL",
+    name: "PencilWorks",
+    emoji: "✏️",
+    basePrice: 8,
+    periodMins: 55,
+    phase: 1.5,
+    upNews: "Released scented eraser caps — selling out fast!",
+    downNews: "Batch of erasers smudged — buyers waiting for v2."
+  },
+  {
+    id: "PIXL",
+    name: "PixelArcade",
+    emoji: "🕹️",
+    basePrice: 20,
+    periodMins: 70,
+    phase: 3.1,
+    upNews: "Dropped a new multiplayer boss mode — players hooked!",
+    downNews: "Server maintenance slowed down weekend tournaments."
+  },
+  {
+    id: "FIZY",
+    name: "FizzyDrinks",
+    emoji: "🥤",
+    basePrice: 15,
+    periodMins: 50,
+    phase: 4.4,
+    upNews: "Invented Color-Changing Berry Fizz — trending everywhere!",
+    downNews: "Too much foam in test cans — tweaking the recipe."
+  },
+  {
+    id: "HOVR",
+    name: "HoverSneaks",
+    emoji: "👟",
+    basePrice: 25,
+    periodMins: 85,
+    phase: 2.2,
+    upNews: "Unveiled glow-in-the-dark soles — orders climbing!",
+    downNews: "Neon lace shipment delayed until next cycle."
+  }
+);
+
+function getMarketSnapshot() {
+  const nowMins = Math.floor(Date.now() / 60000);
+  const step = Math.floor(nowMins / 10); // Updates trend smoothly every 10 mins
+  const prevStep = step - 1;
+
+  return COMPANIES.map((c) => {
+    const angleNow = ((step * 10) / c.periodMins) * Math.PI * 2 + c.phase;
+    const anglePrev = ((prevStep * 10) / c.periodMins) * Math.PI * 2 + c.phase;
+
+    const priceNow = Math.max(2, Math.round(c.basePrice + Math.sin(angleNow) * (c.basePrice * 0.45)));
+    const pricePrev = Math.max(2, Math.round(c.basePrice + Math.sin(anglePrev) * (c.basePrice * 0.45)));
+    const slope = Math.cos(angleNow); // Positive = upward trend, Negative = downward trend
+
+    const trendingUp = slope >= 0;
+    const diff = priceNow - pricePrev;
+
+    return {
+      id: c.id,
+      name: c.name,
+      emoji: c.emoji,
+      price: priceNow,
+      diff,
+      trendingUp,
+      news: trendingUp ? c.upNews : c.downNews
+    };
+  });
+}
 
 function breakIntoBills(amount, pref) {
   const bills = new Array();
@@ -18,6 +97,24 @@ function breakIntoBills(amount, pref) {
   return bills;
 }
 
+function applyPassiveIncome(studentObj) {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = Date.now();
+  if (!studentObj.lastDailyClaim) {
+    studentObj.lastDailyClaim = now;
+    return 0;
+  }
+  const elapsed = now - studentObj.lastDailyClaim;
+  const daysPassed = Math.floor(elapsed / DAY_MS);
+  if (daysPassed >= 1) {
+    const earned = daysPassed * 5;
+    studentObj.balance += earned;
+    studentObj.lastDailyClaim += daysPassed * DAY_MS;
+    return earned;
+  }
+  return 0;
+}
+
 export default async (req) => {
   const store = getStore({ name: "school-bank", consistency: "strong" });
   const body = await req.json().catch(() => ({}));
@@ -28,36 +125,88 @@ export default async (req) => {
     bank = { nextSerial: 1, students: {}, bills: {} };
   }
 
+  const market = getMarketSnapshot();
+
   if (action === "status") {
     const recentBills = Object.values(bank.bills).slice(-50).reverse();
-    return Response.json({ nextSerial: bank.nextSerial, bills: recentBills });
+    return Response.json({ nextSerial: bank.nextSerial, bills: recentBills, market });
   }
 
   if (action === "login") {
     const { username } = body;
     if (!username) return Response.json({ error: "Username required" });
-    if (bank.students[username] === undefined) {
-      bank.students[username] = 100;
-      await store.setJSON("state", bank);
+
+    // Migrate old number-only accounts cleanly
+    if (typeof bank.students[username] === "number") {
+      bank.students[username] = {
+        balance: bank.students[username],
+        lastDailyClaim: Date.now(),
+        portfolio: {}
+      };
     }
-    return Response.json({ balance: bank.students[username] });
+
+    if (!bank.students[username]) {
+      bank.students[username] = {
+        balance: 100,
+        lastDailyClaim: Date.now(),
+        portfolio: {}
+      };
+    }
+
+    const stu = bank.students[username];
+    if (!stu.portfolio) stu.portfolio = {};
+    const passiveEarned = applyPassiveIncome(stu);
+    await store.setJSON("state", bank);
+
+    const nextDropMs = stu.lastDailyClaim + 24 * 60 * 60 * 1000;
+    return Response.json({
+      balance: stu.balance,
+      portfolio: stu.portfolio,
+      passiveEarned,
+      nextDropMs,
+      market
+    });
   }
 
-  if (action === "buy") {
-    const { username, price } = body;
-    const bal = bank.students[username] ?? 100;
-    if (bal < price) return Response.json({ error: "Not enough funds!" });
+  if (action === "buyStock") {
+    const { username, companyId } = body;
+    const stu = bank.students[username];
+    if (!stu) return Response.json({ error: "Load your username first!" });
 
-    bank.students[username] = bal - price;
+    const stock = market.find((m) => m.id === companyId);
+    if (!stock) return Response.json({ error: "Company not found." });
+    if (stu.balance < stock.price) return Response.json({ error: "Not enough cash to buy 1 share!" });
+
+    stu.balance -= stock.price;
+    if (!stu.portfolio) stu.portfolio = {};
+    stu.portfolio[companyId] = (stu.portfolio[companyId] || 0) + 1;
+
     await store.setJSON("state", bank);
-    return Response.json({ balance: bank.students[username] });
+    return Response.json({ balance: stu.balance, portfolio: stu.portfolio, market });
+  }
+
+  if (action === "sellStock") {
+    const { username, companyId } = body;
+    const stu = bank.students[username];
+    if (!stu) return Response.json({ error: "Load your username first!" });
+
+    const owned = (stu.portfolio && stu.portfolio[companyId]) || 0;
+    if (owned < 1) return Response.json({ error: "You don't own any shares of this company!" });
+
+    const stock = market.find((m) => m.id === companyId);
+    stu.portfolio[companyId] = owned - 1;
+    stu.balance += stock.price;
+
+    await store.setJSON("state", bank);
+    return Response.json({ balance: stu.balance, portfolio: stu.portfolio, market });
   }
 
   if (action === "cashout") {
     const { username, amount, pref } = body;
-    const bal = bank.students[username] ?? 100;
-    if (amount < 1 || bal < amount) {
-      return Response.json({ error: "Insufficient balance!" });
+    const stu = bank.students[username];
+    if (!stu) return Response.json({ error: "Load your username first!" });
+    if (amount < 1 || stu.balance < amount) {
+      return Response.json({ error: "Insufficient cash balance!" });
     }
 
     const denominations = breakIntoBills(amount, pref);
@@ -69,17 +218,17 @@ export default async (req) => {
         serial,
         value: val,
         owner: username,
-        status: "ACTIVE"
+        status: "ISSUED"
       };
       bank.bills[serial] = bill;
       issuedBills.push(bill);
     }
 
-    bank.students[username] = bal - amount;
+    stu.balance -= amount;
     await store.setJSON("state", bank);
 
     return Response.json({
-      balance: bank.students[username],
+      balance: stu.balance,
       issuedBills
     });
   }
@@ -87,16 +236,6 @@ export default async (req) => {
   if (action === "verify") {
     const { code } = body;
     return Response.json({ bill: bank.bills[code] || null });
-  }
-
-  if (action === "redeem") {
-    const { code, pin } = body;
-    if (pin !== SHOPKEEPER_PIN) return Response.json({ error: "Wrong Shopkeeper PIN!" });
-    if (!bank.bills[code]) return Response.json({ error: "Bill not found" });
-
-    bank.bills[code].status = "SPENT";
-    await store.setJSON("state", bank);
-    return Response.json({ ok: true });
   }
 
   return Response.json({ error: "Unknown action" });
